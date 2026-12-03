@@ -611,6 +611,9 @@ export async function handleComboChat({
     handleSingleModel,
     comboTargetTimeoutMs,
     log,
+    streamTargetTimeoutMs: Number((config as Record<string, unknown>).streamTargetTimeoutMs) || 0,
+    isStreaming: clientRequestedStream,
+    exemptFinalTarget: (config as Record<string, unknown>).exemptFinalTarget === true,
   });
 
   // Dispatch prelude: context-cache pin → fusion → chaos → pipeline → nested
@@ -1295,6 +1298,7 @@ export async function handleComboChat({
             ...targetForAttempt,
             effectiveComboStrategy: strategy,
             failoverBeforeRetry: config.failoverBeforeRetry,
+            isFinalTarget: i === orderedTargets.length - 1,
           });
 
           // Success — validate response quality before returning

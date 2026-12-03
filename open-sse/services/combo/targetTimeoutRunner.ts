@@ -19,17 +19,46 @@ export function buildTargetTimeoutRunner(deps: {
   handleSingleModel: HandleSingleModel;
   comboTargetTimeoutMs: number;
   log: ComboLogger;
+  /**
+   * Per-target timeout for STREAMING requests (combo config `streamTargetTimeoutMs`).
+   * For a stream the timer only bounds the time until the upstream response resolves
+   * (headers), so it can be much shorter than the non-streaming timeout, which bounds
+   * the whole generation. 0/unset = use `comboTargetTimeoutMs`.
+   */
+  streamTargetTimeoutMs?: number;
+  /** Whether the client asked for a stream (`body.stream === true`). */
+  isStreaming?: boolean;
+  /**
+   * Combo config `exemptFinalTarget`: the last target of the combo runs without the
+   * per-target timer (only the upstream fetch timeout applies), so a long answer from
+   * the final fallback is never cut off with nothing left to fall back to.
+   */
+  exemptFinalTarget?: boolean;
 }): (
   b: Record<string, unknown>,
   modelStr: string,
   target?: SingleModelTarget
 ) => Promise<Response> {
-  const { handleSingleModel, comboTargetTimeoutMs, log } = deps;
+  const { handleSingleModel, log } = deps;
+  const streamTimeoutMs =
+    deps.isStreaming && Number(deps.streamTargetTimeoutMs) > 0
+      ? Math.floor(Number(deps.streamTargetTimeoutMs))
+      : 0;
   return async (
     b: Record<string, unknown>,
     modelStr: string,
     target?: SingleModelTarget
   ): Promise<Response> => {
+    const isFinalTarget =
+      !!target &&
+      "isFinalTarget" in target &&
+      (target as { isFinalTarget?: boolean }).isFinalTarget === true;
+    const comboTargetTimeoutMs =
+      deps.exemptFinalTarget && isFinalTarget
+        ? 0
+        : streamTimeoutMs > 0
+          ? streamTimeoutMs
+          : deps.comboTargetTimeoutMs;
     if (comboTargetTimeoutMs <= 0) {
       return handleSingleModel(b, modelStr, target).catch((err) =>
         errorResponse(502, err?.message ?? "Upstream model error")

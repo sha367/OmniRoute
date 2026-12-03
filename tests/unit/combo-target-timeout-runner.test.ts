@@ -85,3 +85,90 @@ test("hedge do parent já abortado propaga o abort ao filho", async () => {
   await runner({}, "m", parentTarget);
   assert.equal(sawAbort, true);
 });
+
+// --- split timeouts (streamTargetTimeoutMs / exemptFinalTarget) ---
+
+function hangingUntilAbort(onAbort?: () => void) {
+  return (_b: Record<string, unknown>, _m: string, target?: SingleModelTarget) =>
+    new Promise<Response>((resolve) => {
+      target?.modelAbortSignal?.addEventListener("abort", () => {
+        onAbort?.();
+        resolve(new Response(null, { status: 599 }));
+      });
+    });
+}
+
+test("streaming request uses streamTargetTimeoutMs instead of comboTargetTimeoutMs", async () => {
+  const runner = buildTargetTimeoutRunner({
+    handleSingleModel: hangingUntilAbort(),
+    comboTargetTimeoutMs: 60_000,
+    streamTargetTimeoutMs: 20,
+    isStreaming: true,
+    log: noopLog,
+  });
+  const started = Date.now();
+  const res = await runner({}, "slow-stream");
+  assert.equal(res.status, 504);
+  assert.ok(Date.now() - started < 5_000, "stream timeout must win over the long combo timeout");
+});
+
+test("non-streaming request ignores streamTargetTimeoutMs", async () => {
+  const runner = buildTargetTimeoutRunner({
+    handleSingleModel: async () => {
+      await new Promise((r) => setTimeout(r, 60));
+      return new Response("done");
+    },
+    comboTargetTimeoutMs: 5_000,
+    streamTargetTimeoutMs: 20,
+    isStreaming: false,
+    log: noopLog,
+  });
+  const res = await runner({}, "slow-but-fine");
+  assert.equal(await res.text(), "done");
+});
+
+test("exemptFinalTarget: the final target runs without the per-target timer", async () => {
+  const runner = buildTargetTimeoutRunner({
+    handleSingleModel: async () => {
+      await new Promise((r) => setTimeout(r, 80));
+      return new Response("long answer");
+    },
+    comboTargetTimeoutMs: 20,
+    streamTargetTimeoutMs: 20,
+    isStreaming: true,
+    exemptFinalTarget: true,
+    log: noopLog,
+  });
+  const res = await runner({}, "last", {
+    isFinalTarget: true,
+    modelAbortSignal: new AbortController().signal,
+  } as SingleModelTarget);
+  assert.equal(await res.text(), "long answer");
+});
+
+test("exemptFinalTarget: non-final targets keep their timer", async () => {
+  const runner = buildTargetTimeoutRunner({
+    handleSingleModel: hangingUntilAbort(),
+    comboTargetTimeoutMs: 20,
+    exemptFinalTarget: true,
+    log: noopLog,
+  });
+  const res = await runner({}, "middle", {
+    isFinalTarget: false,
+    modelAbortSignal: new AbortController().signal,
+  } as SingleModelTarget);
+  assert.equal(res.status, 504);
+});
+
+test("isFinalTarget without exemptFinalTarget keeps the timer (upstream behaviour)", async () => {
+  const runner = buildTargetTimeoutRunner({
+    handleSingleModel: hangingUntilAbort(),
+    comboTargetTimeoutMs: 20,
+    log: noopLog,
+  });
+  const res = await runner({}, "last", {
+    isFinalTarget: true,
+    modelAbortSignal: new AbortController().signal,
+  } as SingleModelTarget);
+  assert.equal(res.status, 504);
+});

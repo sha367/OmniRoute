@@ -58,6 +58,8 @@ export type SingleModelTarget =
       modelAbortSignal?: AbortSignal | null;
       /** True when this target was selected via context-cache session pinning. */
       modelPinned?: boolean;
+      /** True for the last target of the combo's ordered list (see `exemptFinalTarget`). */
+      isFinalTarget?: boolean;
     })
   | { modelAbortSignal: AbortSignal };
 
