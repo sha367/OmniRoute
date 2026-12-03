@@ -11,7 +11,7 @@ import {
 
 test("resolveUniversalHandoffConfig returns disabled defaults when no config", () => {
   const r = resolveUniversalHandoffConfig(null, null);
-  assert.strictEqual(r.enabled, true);
+  assert.strictEqual(r.enabled, false);
   assert.strictEqual(r.trigger, "on-switch");
   assert.strictEqual(r.ttlMinutes, 300);
   assert.strictEqual(r.maxMessagesForSummary, 30);
@@ -110,7 +110,7 @@ test("buildUniversalHandoffSystemMessage basic when payload null", () => {
 
 test("buildUniversalHandoffSystemMessage basic when payload summary empty", () => {
   const msg = buildUniversalHandoffSystemMessage(PREV, CURR, REASON, makePayload({ summary: "" }));
-  assert.ok(msg.includes("continuar sin perder el hilo"));
+  assert.ok(msg.includes("continues on a different model"));
 });
 
 test("buildUniversalHandoffSystemMessage full XML with valid payload", () => {

@@ -155,6 +155,8 @@ test("context-relay universal handoff: fires and writes handoff record on model 
     name: COMBO_NAME,
     strategy: "context-relay",
     config: { maxRetries: 0, retryDelayMs: 0, stickyRoundRobinLimit: 1 },
+    // Off by default in the MegaBrain fork: this combo opts in.
+    universal_handoff: { enabled: true },
     models: [
       // Single target — openai/gpt-4o-mini — so modelStr = CURR_MODEL
       { id: "rh-openai", kind: "model", providerId: "openai", model: "gpt-4o-mini" },
@@ -162,7 +164,7 @@ test("context-relay universal handoff: fires and writes handoff record on model 
   });
 
   // Seed the prior model usage so getLastSessionModel returns PREV_MODEL.
-  // universalHandoffConfig.enabled = true by DEFAULT_UNIVERSAL_HANDOFF_CONFIG.
+  // universalHandoffConfig.enabled = true by the combo's universal_handoff opt-in.
   recordSessionModelUsage(SESSION_ID, COMBO_NAME, PREV_MODEL, "gemini", undefined);
 
   installHandoffAwareFetch();

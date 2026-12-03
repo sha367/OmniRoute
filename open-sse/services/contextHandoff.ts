@@ -67,8 +67,13 @@ export interface UniversalHandoffConfig {
   preserveSystemPrompt: boolean;
 }
 
+// MegaBrain fork: off unless a combo opts in. The session id is a fingerprint of
+// model + system prompt + first user message + tools (no API key or user), so
+// two customers with the same opening shared a "session" and one could be
+// handed a summary of the other's conversation; it also ran unbilled summary
+// calls on our accounts.
 export const DEFAULT_UNIVERSAL_HANDOFF_CONFIG: UniversalHandoffConfig = {
-  enabled: true,
+  enabled: false,
   trigger: "on-switch",
   providerAllowlist: [],
   maxMessagesForSummary: 30,
@@ -550,7 +555,7 @@ export function buildUniversalHandoffSystemMessage(
 <transfer_reason>${escapedReason}</transfer_reason>
 <previous_model>${escapedPrev}</previous_model>
 <current_model>${escapedCurr}</current_model>
-<note>A continuación se resume toda la conversacion para continuar sin perder el hilo.</note>
+<note>The conversation continues on a different model.</note>
 </context_handoff>`;
   }
 
