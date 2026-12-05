@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { BaseExecutor, type ExecuteInput } from "./base.ts";
+import { BaseExecutor, chatPathForModel, type ExecuteInput } from "./base.ts";
 import { mapNvidiaGlm52ReasoningParams } from "./base/reasoningEffort.ts";
 import { PROVIDERS, OAUTH_ENDPOINTS } from "../config/constants.ts";
 import { getAccessToken } from "../services/tokenRefresh.ts";
@@ -150,14 +150,17 @@ export class DefaultExecutor extends BaseExecutor {
   }
 
   buildUrl(model, stream, urlIndex = 0, credentials = null) {
-    void model;
     void stream;
     void urlIndex;
     if (this.provider?.startsWith?.("openai-compatible-")) {
       const psd = credentials?.providerSpecificData;
       const baseUrl = psd?.baseUrl || "https://api.openai.com/v1";
       const normalized = baseUrl.replace(/\/$/, "");
-      const customPath = typeof psd?.chatPath === "string" && psd.chatPath ? psd.chatPath : null;
+      // `{model}` in a custom path is the request's model (kie.ai's per-model paths).
+      const customPath =
+        typeof psd?.chatPath === "string" && psd.chatPath
+          ? chatPathForModel(psd.chatPath, model)
+          : null;
       if (customPath) return `${normalized}${customPath}`;
       const forceResponses = psd?._omnirouteForceResponsesUpstream === true;
       const path =

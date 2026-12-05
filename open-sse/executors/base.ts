@@ -123,6 +123,19 @@ export { sanitizeReasoningEffortForProvider } from "./base/reasoningEffort.ts";
  * Valid paths must start with '/', contain no '..' segments,
  * no null bytes, and be reasonable in length.
  */
+/**
+ * A compatible node's custom chat path may name the model: `{model}` becomes the
+ * request's model id, so one node (one key) serves an upstream that puts the model
+ * in the path, e.g. kie.ai's `https://api.kie.ai/{model}/v1/chat/completions`
+ * (gemini-4-neon-openai, gpt-5-2). Null when the result is not a safe path.
+ */
+export function chatPathForModel(path: string, model: unknown): string | null {
+  if (!path.includes("{model}")) return sanitizePath(path) ? path : null;
+  if (typeof model !== "string" || !model || model.includes("..")) return null;
+  const filled = path.split("{model}").join(encodeURIComponent(model));
+  return sanitizePath(filled) ? filled : null;
+}
+
 function sanitizePath(path: string): boolean {
   if (typeof path !== "string") return false;
   if (!path.startsWith("/")) return false;
@@ -362,15 +375,15 @@ export class BaseExecutor {
     urlIndex = 0,
     credentials: ProviderCredentials | null = null
   ) {
-    void model;
     void stream;
     if (this.provider?.startsWith?.("openai-compatible-")) {
       const psd = credentials?.providerSpecificData;
       const baseUrl = typeof psd?.baseUrl === "string" ? psd.baseUrl : "https://api.openai.com/v1";
       const normalized = baseUrl.replace(/\/$/, "");
-      // Sanitize custom path: must start with '/', no path traversal, no null bytes
+      // Sanitize custom path: must start with '/', no path traversal, no null bytes;
+      // `{model}` in it is the request's model.
       const rawPath = typeof psd?.chatPath === "string" && psd.chatPath ? psd.chatPath : null;
-      const customPath = rawPath && sanitizePath(rawPath) ? rawPath : null;
+      const customPath = rawPath ? chatPathForModel(rawPath, model) : null;
       if (customPath) return `${normalized}${customPath}`;
       const path =
         getOpenAICompatibleType(this.provider, psd) === "responses"

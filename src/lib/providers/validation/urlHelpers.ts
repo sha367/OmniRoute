@@ -62,13 +62,20 @@ export function resolveBaseUrl(entry: any, providerSpecificData: any = {}) {
   return "";
 }
 
-export function resolveChatUrl(provider: string, baseUrl: string, providerSpecificData: any = {}) {
+export function resolveChatUrl(
+  provider: string,
+  baseUrl: string,
+  providerSpecificData: any = {},
+  model?: string
+) {
   const normalized = normalizeBaseUrl(baseUrl);
   if (!normalized) return "";
 
   if (isOpenAICompatibleProvider(provider)) {
     if (providerSpecificData?.chatPath) {
-      return `${normalized}${providerSpecificData.chatPath}`;
+      // `{model}` in the path is the probed model (kie.ai's per-model paths).
+      const path = String(providerSpecificData.chatPath);
+      return `${normalized}${model ? path.split("{model}").join(encodeURIComponent(model)) : path}`;
     }
     if (providerSpecificData?.apiType === "responses") {
       return `${normalized}/responses`;

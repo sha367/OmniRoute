@@ -114,12 +114,12 @@ export async function validateOpenAILikeProvider({
       }
     }
 
-    const chatUrl = resolveChatUrl(provider, baseUrl, providerSpecificData);
+    const testModelId = (providerSpecificData as any)?.validationModelId || modelId;
+
+    const chatUrl = resolveChatUrl(provider, baseUrl, providerSpecificData, testModelId);
     if (!chatUrl) {
       return { valid: false, error: `Validation failed: ${response.status}` };
     }
-
-    const testModelId = (providerSpecificData as any)?.validationModelId || modelId;
 
     const testBody = {
       model: testModelId,
