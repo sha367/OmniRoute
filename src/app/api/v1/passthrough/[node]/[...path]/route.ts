@@ -26,6 +26,16 @@ export const dynamic = "force-dynamic";
 const ALLOWED_PATH = /^[A-Za-z0-9_\-/.]+$/;
 const TIMEOUT_MS = 60_000;
 
+/**
+ * Providers whose media API lives on another host than the LLM API their node
+ * points at, with the same key. A path below `api/` goes there instead:
+ * Kinovi's LLM API is llm.kinovi.ai, its media task API kinovi.ai/api/v1
+ * (kinovi.ai/docs/api.md, read 2026-12-05; one key for both).
+ */
+const MEDIA_ORIGINS: Readonly<Record<string, string>> = {
+  "https://llm.kinovi.ai": "https://kinovi.ai",
+};
+
 function jsonError(status: number, message: string) {
   return NextResponse.json({ error: { message, type: "node_passthrough" } }, { status });
 }
@@ -61,6 +71,7 @@ async function forward(request: Request, nodeId: string, path: string[] | undefi
   } catch {
     return jsonError(503, "The node has no valid base URL");
   }
+  if (subPath.startsWith("api/") && MEDIA_ORIGINS[origin]) origin = MEDIA_ORIGINS[origin];
 
   const search = new URL(request.url).search;
   let upstream: Response;
