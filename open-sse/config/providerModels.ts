@@ -8,6 +8,11 @@ function initModels(): Record<string, RegistryModel[]> {
   return _models;
 }
 
+// getGlobalModel() scans every provider's list and runs several times per chat request for a custom
+// node's model. Bounded, because the id comes from the client; cleared when the registry changes.
+const MAX_GLOBAL_MODEL_CACHE = 1000;
+const globalModelCache = new Map<string, RegistryModel | undefined>();
+
 export const PROVIDER_MODELS: Record<string, RegistryModel[]> = new Proxy(
   {} as Record<string, RegistryModel[]>,
   {
@@ -29,10 +34,12 @@ export const PROVIDER_MODELS: Record<string, RegistryModel[]> = new Proxy(
     set(_, prop, value) {
       if (typeof prop === "symbol") return false;
       (initModels() as Record<string, RegistryModel[]>)[prop] = value;
+      globalModelCache.clear();
       return true;
     },
     deleteProperty(_, prop) {
       if (typeof prop === "symbol") return false;
+      globalModelCache.clear();
       return Reflect.deleteProperty(initModels(), prop);
     },
   }
@@ -105,6 +112,14 @@ function modelRichness(m: RegistryModel): number {
 }
 
 function getGlobalModel(modelId: string): RegistryModel | undefined {
+  if (globalModelCache.has(modelId)) return globalModelCache.get(modelId);
+  const model = findGlobalModel(modelId);
+  if (globalModelCache.size >= MAX_GLOBAL_MODEL_CACHE) globalModelCache.clear();
+  globalModelCache.set(modelId, model);
+  return model;
+}
+
+function findGlobalModel(modelId: string): RegistryModel | undefined {
   // 1. Exact match — collect all, pick the richest
   let candidates: RegistryModel[] = [];
   for (const models of Object.values(PROVIDER_MODELS)) {

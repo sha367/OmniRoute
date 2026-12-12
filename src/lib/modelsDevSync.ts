@@ -276,8 +276,12 @@ export function clearModelsDevPricing(): void {
  * Ensure the model_capabilities table exists.
  * Call this before any capability operations.
  */
+// Called before every capability lookup (several per chat request): run the DDL once per connection.
+const capabilitiesTableReady = new WeakSet<object>();
+
 export function ensureCapabilitiesTable(): void {
   const db = getDbInstance();
+  if (capabilitiesTableReady.has(db)) return;
   db.exec(`
     CREATE TABLE IF NOT EXISTS model_capabilities (
       provider TEXT NOT NULL,
@@ -303,6 +307,7 @@ export function ensureCapabilitiesTable(): void {
       PRIMARY KEY (provider, model_id)
     )
   `);
+  capabilitiesTableReady.add(db);
 }
 
 function defineEnumerableDataProperty<T extends object>(
