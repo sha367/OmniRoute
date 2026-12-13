@@ -58,8 +58,19 @@ test("registry: OAuth-primary on api.getmegabrain.com, dual-auth, on the plan", 
   assert.equal(entry.baseUrl, "https://api.getmegabrain.com/api/openrouter/chat/completions");
   assert.equal(entry.headers?.["X-KILOCODE-FEATURE"], "omniroute");
   assert.equal(entry.passthroughModels, true);
-  assert.equal(entry.models[0].id, "mb-auto/free");
-  assert.ok(!entry.models.some((m) => m.id === "mb-auto/frontier"));
+  // Only models MegaBrain sells: the free Auto and seven others left its catalog.
+  assert.deepEqual(
+    entry.models.map((m) => m.id),
+    [
+      "moonshotai/kimi-k3",
+      "moonshotai/kimi-k3.1-pro",
+      "x-ai/grok-4.7",
+      "anthropic/claude-opus-5.5",
+      "anthropic/claude-sonnet-5.5",
+      "openai/gpt-6-sol",
+      "google/gemini-3.7-flash",
+    ]
+  );
   assert.equal(supportsDualAuthProvider("megabrain"), true);
   // A custom provider node cannot claim either prefix.
   assert.equal(isReservedProviderPrefix("megabrain"), true);
@@ -238,6 +249,26 @@ test("usage: Free has no plan limits, a rejected token asks to sign in again", a
 
   const missing = (await getMegabrainUsage(null)) as { message?: string };
   assert.match(missing.message ?? "", /not connected/);
+});
+
+test("usage: an account without a plan sees its balance, and where to top up at $0", async () => {
+  const usageFor = async (balance: unknown) => {
+    recordFetch([jsonResponse({ plan: "free", limits: [], extraUsageEnabled: true, balance })]);
+    return ((await getMegabrainUsage("mb-token")) as { message?: string }).message;
+  };
+  const topUpUrl = "https://getmegabrain.com/credits?utm_source=api&utm_medium=limits";
+  assert.equal(
+    await usageFor({ spendableUsd: 0, depleted: true, topUpUrl }),
+    `MegaBrain · Free: balance $0, top up: ${topUpUrl}`
+  );
+  assert.equal(
+    await usageFor({ spendableUsd: 0, depleted: true, topUpUrl: "https://evil.example/" }),
+    "MegaBrain · Free: balance $0, top up: https://getmegabrain.com/credits"
+  );
+  assert.equal(
+    await usageFor({ spendableUsd: 4.8, depleted: false, topUpUrl }),
+    "MegaBrain · Free: balance $4.80; requests are paid from it."
+  );
 });
 
 test("usage: a failed request does not leak proxy credentials or stack paths (Hard Rule #12)", async () => {

@@ -3,13 +3,16 @@
  *
  * One request, authenticated with the connection's device-code token or its mb-v1 API key:
  *   GET {MEGABRAIN_API_URL|https://api.getmegabrain.com}/api/profile/limits
- *   → { plan, limits: [{ id, label, usedPct, resetsAt }], extraUsageEnabled }
+ *   → { plan, limits: [{ id, label, usedPct, resetsAt }], extraUsageEnabled,
+ *       balance?: { spendableUsd, depleted, topUpUrl } }
  *
  * The same endpoint drives the bars in MegaBrain's IDE extensions, CLI and Mac app: a
  * 5-hour session limit and a weekly limit, each as a percentage used with its reset time.
- * Free has no limits from MegaBrain (its requests are paid from credits).
+ * Free has no limits from MegaBrain (its requests are paid from credits): it shows the
+ * balance instead, and where to top up once nothing is left.
  */
 import { sanitizeErrorMessage } from "../../utils/error.ts";
+import { MEGABRAIN_TOP_UP_URL, safeMegabrainUrl } from "../accountFallback/megabrainWallet.ts";
 import { fetchWithConnectionProxy } from "../connectionProxyFetch.ts";
 import { clampPercentage, toNumber, toRecord } from "./scalars.ts";
 import { parseResetTime, type UsageQuota } from "./quota.ts";
@@ -64,6 +67,18 @@ export function buildMegabrainUsageResult(data: unknown): {
   };
 }
 
+/** The line under an account without plan limits. Servers before the balance field omit it. */
+function creditsMessage(plan: string, data: unknown): string {
+  const balance = toRecord(toRecord(data).balance);
+  if (balance.depleted === true) {
+    return `${plan}: balance $0, top up: ${safeMegabrainUrl(balance.topUpUrl) ?? MEGABRAIN_TOP_UP_URL}`;
+  }
+  if (typeof balance.spendableUsd === "number" && Number.isFinite(balance.spendableUsd)) {
+    return `${plan}: balance $${balance.spendableUsd.toFixed(2)}; requests are paid from it.`;
+  }
+  return `${plan}: no plan limits; requests are paid from the account's credits.`;
+}
+
 export async function getMegabrainUsage(token: string | null | undefined, connectionId?: string) {
   if (!token) {
     return { message: "MegaBrain account not connected. Sign in or add an API key to view usage." };
@@ -110,7 +125,7 @@ export async function getMegabrainUsage(token: string | null | undefined, connec
   if (Object.keys(result.quotas).length === 0) {
     return {
       ...result,
-      message: `${result.plan}: no plan limits; requests are paid from the account's credits.`,
+      message: creditsMessage(result.plan, data),
     };
   }
   return result;

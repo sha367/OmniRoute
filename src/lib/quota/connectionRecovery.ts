@@ -22,6 +22,7 @@
  */
 
 import { cooldownUntilMs } from "@omniroute/open-sse/services/accountFallback.ts";
+import { isMegabrainProvider } from "@omniroute/open-sse/services/accountFallback/megabrainWallet.ts";
 import { readStoredVerificationUrl } from "@omniroute/open-sse/services/antigravityVerification.ts";
 import { isAutomatedTestProcess } from "@/shared/utils/testProcess";
 
@@ -58,9 +59,17 @@ export const CREDITS_EXHAUSTED_STATUS = "credits_exhausted";
  */
 const DEFAULT_CREDITS_REPROBE_MS = 30 * 60 * 1000;
 
+/**
+ * MegaBrain's credits come back the moment its owner tops up, and the refusal promises the
+ * same key then works. Re-admit the connection soon: a still-empty wallet answers the next
+ * request with a free 402 and is parked again.
+ */
+const WALLET_TOP_UP_REPROBE_MS = 2 * 60 * 1000;
+
 /** Minimal connection shape needed to decide recoverability. */
 export interface RecoverableConnectionInput {
   id: string;
+  provider?: string | null;
   testStatus?: string | null;
   rateLimitedUntil?: string | null;
   lastErrorAt?: string | null;
@@ -75,6 +84,7 @@ export function toRecoverableConnectionInput(
 ): RecoverableConnectionInput {
   return {
     id: typeof row.id === "string" ? row.id : "",
+    provider: typeof row.provider === "string" ? row.provider : null,
     testStatus: typeof row.testStatus === "string" ? row.testStatus : null,
     rateLimitedUntil: typeof row.rateLimitedUntil === "string" ? row.rateLimitedUntil : null,
     lastErrorAt: typeof row.lastErrorAt === "string" ? row.lastErrorAt : null,
@@ -213,7 +223,9 @@ export function isExpiredReprobeCandidate(
 export function isCreditsExhaustedReprobeCandidate(
   connection: RecoverableConnectionInput | null | undefined,
   nowMs: number,
-  reprobeMs: number = DEFAULT_CREDITS_REPROBE_MS
+  reprobeMs: number = isMegabrainProvider(connection?.provider)
+    ? WALLET_TOP_UP_REPROBE_MS
+    : DEFAULT_CREDITS_REPROBE_MS
 ): boolean {
   if (!connection || typeof connection.id !== "string" || connection.id.length === 0) {
     return false;

@@ -33,6 +33,7 @@ import { isClaudeExtraUsageBlockEnabled } from "@/lib/providers/claudeExtraUsage
 import { getCodexServiceTierBadge } from "./codexServiceTierBadge";
 import { shouldShowConnectionLastError, formatRelativeAge } from "./connectionRowHelpers";
 import { getGoogleVerificationAction } from "@omniroute/open-sse/services/antigravityVerification.ts";
+import { megabrainTopUpLink } from "@omniroute/open-sse/services/accountFallback/megabrainWallet.ts";
 import type { ConnectionRowProps } from "./connectionRowTypes";
 import { getStatusPresentation } from "./connectionRowStatus";
 import { getCodexEffectiveServiceTier } from "@/lib/providers/codexFastTier";
@@ -221,6 +222,7 @@ export default function ConnectionRow({
   // #11497: cookie rows with a decodable JWT credential carry a persisted
   // cookieExpiresAt — feed it into the same countdown badge OAuth rows use.
   const cookieExpiresAt = readCookieExpiresAt(connection.providerSpecificData);
+  const topUpLink = megabrainTopUpLink(connection);
   const verification = getGoogleVerificationAction(
     connection.providerSpecificData,
     connection.email
@@ -483,6 +485,16 @@ export default function ConnectionRow({
               >
                 {connection.lastError}
               </span>
+            )}
+            {topUpLink && connection.isActive !== false && (
+              <a
+                href={topUpLink}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs text-primary hover:underline"
+              >
+                {new URL(topUpLink).host + new URL(topUpLink).pathname}
+              </a>
             )}
             <span className="text-xs text-text-muted">#{connection.priority}</span>
             <ConnectionIdChip connectionId={connection.id} />

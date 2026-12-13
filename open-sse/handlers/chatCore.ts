@@ -193,6 +193,7 @@ import { checkTokenLimits } from "@omniroute/open-sse/services/tokenLimitCounter
 import { COOLDOWN_MS, HTTP_STATUS } from "../config/constants.ts";
 
 import { resolveResilienceSettings } from "@/lib/resilience/settings";
+import { isMegabrainWalletRefusal } from "../services/accountFallback/megabrainWallet.ts";
 import { classifyProviderError, PROVIDER_ERROR_TYPES } from "../services/errorClassifier.ts";
 import { updateProviderConnection, getProviderConnectionById } from "@/lib/db/providers";
 
@@ -3507,9 +3508,12 @@ async function handleChatCoreInner({
                 `[provider] Node ${errorConnectionId} ModelScope model quota exhausted (${statusCode}) for ${targetModel} - ${Math.ceil(quotaCooldownMs / 1000)}s (connection stays active)`
               );
             } else if (
+              // An empty MegaBrain wallet refuses every model: park the connection below. A model
+              // lock would tell the client that the refusal "resets" in two minutes.
+              !(statusCode === 402 && isMegabrainWalletRefusal(provider, message)) &&
               // #20969: keep the upstream message/status on the model lock — the connection
               // stays active, so nothing else records why this model is cooling down.
-              lockModelIfPerModelQuota(
+              (lockModelIfPerModelQuota(
                 provider,
                 errorConnectionId,
                 model,
@@ -3528,7 +3532,7 @@ async function handleChatCoreInner({
                   quotaCooldownMs,
                   undefined,
                   { lastError: persistentMessage, errorCode: statusCode }
-                ))
+                )))
             ) {
               const quotaScope = getQuotaScopeLabelForProvider(provider, targetModel);
               console.warn(

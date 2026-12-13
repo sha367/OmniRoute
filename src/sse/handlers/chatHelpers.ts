@@ -940,7 +940,9 @@ export function handleNoCredentials(
         : status === "banned"
           ? "banned by upstream"
           : "authentication expired";
-    const message = `[${provider}] All ${count} connection(s) ${reason} — please reconnect in the dashboard`;
+    const message =
+      credentials.expiredDetail ||
+      `[${provider}] All ${count} connection(s) ${reason} — please reconnect in the dashboard`;
     log.warn("CHAT", message);
     // #12441: credits_exhausted is quota, not invalid credentials. Combo
     // dispatch treats 401 as AUTH_LEVEL skip (#8133). Surface 402 so quota

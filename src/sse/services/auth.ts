@@ -138,6 +138,10 @@ import {
   isAccountSemaphoreFull,
 } from "@omniroute/open-sse/services/accountFallback.ts";
 import { copilotRejectionFlag, lockCopilotModelNotSupported } from "./copilotModelNotSupportedLock";
+import {
+  isMegabrainProvider,
+  megabrainWalletError,
+} from "@omniroute/open-sse/services/accountFallback/megabrainWallet.ts";
 import { isSharedWalletCredits402 } from "@omniroute/open-sse/services/accountFallback/sharedWalletCredits.ts";
 import { resolveAvalancheCooldownMs } from "@omniroute/open-sse/services/accountFallback/antiAvalanche.ts";
 import { isModelScopedAccessDenial } from "@omniroute/open-sse/services/accountFallback/modelScopedAccessDenial.ts";
@@ -1450,7 +1454,7 @@ export async function getProviderCredentials(
             options.serviceKind
           );
           if (syntheticFallback) return syntheticFallback;
-          return buildAllExpiredCredentials(terminalConnections);
+          return buildAllExpiredCredentials(terminalConnections, provider);
         }
       }
       const syntheticFallback = await maybeSyntheticNoAuthFallback(
@@ -1826,7 +1830,7 @@ export async function getProviderCredentials(
       // #7611: isActive terminal rows never hit the inactive allExpired branch.
       const terminalConnections = connections.filter(isTerminalConnectionStatus);
       if (terminalConnections.length === connections.length) {
-        return buildAllExpiredCredentials(terminalConnections);
+        return buildAllExpiredCredentials(terminalConnections, provider);
       }
       invalidateManagedLease(options, "CONNECTION_INELIGIBLE");
       log.warn(
@@ -3800,8 +3804,12 @@ export async function markAccountUnavailable(
       );
       return { shouldFallback: true, cooldownMs: lockout.cooldownMs };
     }
+    const walletRefusal =
+      isMegabrainProvider(provider) && isSharedWalletCredits402(provider, status, errorText);
     const errorMsg =
-      sanitizeErrorMessage(describeUpstreamFailure(errorText)) || "Provider request failed";
+      sanitizeErrorMessage(
+        walletRefusal ? megabrainWalletError(errorText) : describeUpstreamFailure(errorText)
+      ) || "Provider request failed";
 
     // #18221: an explicit upstream Codex capacity 429 is not an exhausted
     // account-wide quota window. Do not persist a virtual-child scope cooldown

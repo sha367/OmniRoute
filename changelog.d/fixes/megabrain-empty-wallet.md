@@ -1,0 +1,1 @@
+- **fix(megabrain):** an account out of credits parks its connection with MegaBrain's own message and a top-up link instead of locking one model, Provider Limits shows the balance, the connection is re-admitted about two minutes after a top-up, and eight models MegaBrain no longer sells left the built-in list.

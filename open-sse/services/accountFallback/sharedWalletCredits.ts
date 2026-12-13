@@ -1,3 +1,5 @@
+import { isMegabrainWalletRefusal } from "./megabrainWallet.ts";
+
 /**
  * Providers whose 402 is a shared account wallet, not a per-model billing miss.
  *
@@ -7,6 +9,9 @@
  * behaviour; it must not send this 402 through the #12242 model-only lockout,
  * or a combo of five grok-4.6 steps parks the empty account and then skips the
  * remaining live accounts as "model locked".
+ *
+ * MegaBrain (`megabrain`) sells every model from one credit balance, so any 402 about the
+ * account's credits is a shared wallet too (see megabrainWallet.ts).
  *
  * `matchesSharedWalletCreditsBody` expects a pre-lowercased string.
  */
@@ -23,7 +28,12 @@ export function isSharedWalletCredits402(
   status: number,
   errorText?: string | null
 ): boolean {
-  if (status !== 402 || typeof provider !== "string" || !SHARED_WALLET_402_PROVIDERS.has(provider)) {
+  if (status === 402 && isMegabrainWalletRefusal(provider, errorText)) return true;
+  if (
+    status !== 402 ||
+    typeof provider !== "string" ||
+    !SHARED_WALLET_402_PROVIDERS.has(provider)
+  ) {
     return false;
   }
   if (errorText == null || String(errorText).trim() === "") return true;
